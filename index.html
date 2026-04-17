@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0e0e11" />
+  <title>V-scale ↔ Font grade converter</title>
+  <style>
+    :root {
+      --bg: #0e0e11;
+      --panel: #17171c;
+      --text: #f4f4f6;
+      --muted: #8a8a94;
+      --border: #26262e;
+
+      --c-green:  #22c55e;
+      --c-yellow: #facc15;
+      --c-orange: #f97316;
+      --c-red:    #ef4444;
+      --c-blue:   #3b82f6;
+      --c-purple: #a855f7;
+      --c-pink:   #ec4899;
+      --c-black:  #111318;
+      --c-white:  #e5e7eb;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 16px;
+      min-height: 100svh;
+    }
+
+    body {
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+
+    .wrap {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 20px 16px 40px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      font-size: 1.25rem;
+      margin: 0 0 4px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .sub {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin: 0;
+    }
+
+    section {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-top: 14px;
+    }
+
+    .label {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .label h2 {
+      font-size: 0.95rem;
+      margin: 0;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .label .hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    @media (min-width: 420px) {
+      .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    }
+
+    .grade {
+      position: relative;
+      appearance: none;
+      border: 2px solid transparent;
+      background: var(--hold, #333);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.95rem;
+      padding: 14px 4px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform 0.08s ease, box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.35);
+      min-height: 48px;
+    }
+
+    .grade:active { transform: scale(0.96); }
+
+    .grade.dim { opacity: 0.32; }
+
+    .grade.active {
+      border-color: #fff;
+      box-shadow: 0 0 0 3px rgba(255,255,255,0.18), 0 6px 18px rgba(0,0,0,0.45);
+      transform: translateY(-1px);
+    }
+
+    .grade.match {
+      border-color: #fff;
+      box-shadow: 0 0 0 3px rgba(255,255,255,0.35), 0 0 18px 2px var(--hold);
+      opacity: 1;
+    }
+
+    .grade[data-tier="black"] { color: #f5f5f5; }
+    .grade[data-tier="white"] { color: #111; text-shadow: none; }
+    .grade[data-tier="yellow"] { color: #1a1a1a; text-shadow: none; }
+
+    .result {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 12px;
+      background: #1c1c22;
+      border: 1px solid var(--border);
+      text-align: center;
+      min-height: 70px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .result .big {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .result .small {
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin-top: 4px;
+    }
+
+    .result.empty .big { color: var(--muted); font-weight: 500; font-size: 1rem; }
+
+    .reset {
+      display: block;
+      margin: 18px auto 0;
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .reset:active { transform: scale(0.97); }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.72rem;
+      margin-top: 22px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>V-scale ↔ Font</h1>
+      <p class="sub">Tap a grade to convert</p>
+    </header>
+
+    <section>
+      <div class="label"><h2>V-scale</h2><span class="hint">Hueco</span></div>
+      <div class="grid" id="v-grid"></div>
+    </section>
+
+    <section>
+      <div class="label"><h2>Font</h2><span class="hint">French / Fontainebleau</span></div>
+      <div class="grid" id="f-grid"></div>
+    </section>
+
+    <div class="result empty" id="result">
+      <div class="big">Pick a grade</div>
+      <div class="small">Conversions are approximate</div>
+    </div>
+
+    <button class="reset" id="reset">Clear</button>
+
+    <footer>
+      Tier colours follow common indoor bouldering circuits:<br>
+      green · yellow · orange · red · blue · purple · black
+    </footer>
+  </div>
+
+  <script>
+    // Each entry: V-grade ↔ list of equivalent Font grades. First Font entry is the "primary".
+    // Tier drives the hold colour (standard gym circuit palette).
+    const GRADES = [
+      { v: "VB",  font: ["3"],           tier: "green"  },
+      { v: "V0",  font: ["4"],           tier: "green"  },
+      { v: "V1",  font: ["5"],           tier: "yellow" },
+      { v: "V2",  font: ["5+"],          tier: "yellow" },
+      { v: "V3",  font: ["6a", "6a+"],   tier: "orange" },
+      { v: "V4",  font: ["6b", "6b+"],   tier: "orange" },
+      { v: "V5",  font: ["6c", "6c+"],   tier: "red"    },
+      { v: "V6",  font: ["7a"],          tier: "red"    },
+      { v: "V7",  font: ["7a+"],         tier: "blue"   },
+      { v: "V8",  font: ["7b", "7b+"],   tier: "blue"   },
+      { v: "V9",  font: ["7c"],          tier: "blue"   },
+      { v: "V10", font: ["7c+"],         tier: "purple" },
+      { v: "V11", font: ["8a"],          tier: "purple" },
+      { v: "V12", font: ["8a+"],         tier: "purple" },
+      { v: "V13", font: ["8b"],          tier: "black"  },
+      { v: "V14", font: ["8b+"],         tier: "black"  },
+      { v: "V15", font: ["8c"],          tier: "black"  },
+      { v: "V16", font: ["8c+"],         tier: "black"  },
+      { v: "V17", font: ["9a"],          tier: "black"  },
+    ];
+
+    const TIER_VAR = {
+      green:  "var(--c-green)",
+      yellow: "var(--c-yellow)",
+      orange: "var(--c-orange)",
+      red:    "var(--c-red)",
+      blue:   "var(--c-blue)",
+      purple: "var(--c-purple)",
+      black:  "var(--c-black)",
+      white:  "var(--c-white)",
+    };
+
+    // Build lookups
+    const vToEntry = new Map();
+    const fontToEntries = new Map(); // one font grade can appear in one entry
+    GRADES.forEach((g) => {
+      vToEntry.set(g.v, g);
+      g.font.forEach((f) => {
+        if (!fontToEntries.has(f)) fontToEntries.set(f, []);
+        fontToEntries.get(f).push(g);
+      });
+    });
+
+    const vGrid = document.getElementById("v-grid");
+    const fGrid = document.getElementById("f-grid");
+    const result = document.getElementById("result");
+    const resetBtn = document.getElementById("reset");
+
+    function makeButton({ label, tier, scale, key }) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "grade";
+      btn.textContent = label;
+      btn.dataset.scale = scale;
+      btn.dataset.key = key;
+      btn.dataset.tier = tier;
+      btn.style.setProperty("--hold", TIER_VAR[tier]);
+      return btn;
+    }
+
+    // V buttons
+    GRADES.forEach((g) => {
+      vGrid.appendChild(makeButton({ label: g.v, tier: g.tier, scale: "v", key: g.v }));
+    });
+
+    // Font buttons (unique, in ascending order of their entry)
+    const fontOrder = [];
+    GRADES.forEach((g) => g.font.forEach((f) => { if (!fontOrder.includes(f)) fontOrder.push(f); }));
+    fontOrder.forEach((f) => {
+      const entry = fontToEntries.get(f)[0];
+      fGrid.appendChild(makeButton({ label: f, tier: entry.tier, scale: "f", key: f }));
+    });
+
+    const allButtons = document.querySelectorAll(".grade");
+
+    function clear() {
+      allButtons.forEach((b) => b.classList.remove("active", "match", "dim"));
+      result.className = "result empty";
+      result.innerHTML = '<div class="big">Pick a grade</div><div class="small">Conversions are approximate</div>';
+    }
+
+    function select(scale, key) {
+      allButtons.forEach((b) => b.classList.add("dim"));
+      allButtons.forEach((b) => b.classList.remove("active", "match"));
+
+      if (scale === "v") {
+        const entry = vToEntry.get(key);
+        const vBtn = document.querySelector('.grade[data-scale="v"][data-key="' + CSS.escape(key) + '"]');
+        vBtn.classList.add("active");
+        vBtn.classList.remove("dim");
+        entry.font.forEach((f) => {
+          const fb = document.querySelector('.grade[data-scale="f"][data-key="' + CSS.escape(f) + '"]');
+          fb.classList.add("match");
+          fb.classList.remove("dim");
+        });
+        renderResult(entry.v, entry.font);
+      } else {
+        const entries = fontToEntries.get(key);
+        const fb = document.querySelector('.grade[data-scale="f"][data-key="' + CSS.escape(key) + '"]');
+        fb.classList.add("active");
+        fb.classList.remove("dim");
+        entries.forEach((entry) => {
+          const vb = document.querySelector('.grade[data-scale="v"][data-key="' + CSS.escape(entry.v) + '"]');
+          vb.classList.add("match");
+          vb.classList.remove("dim");
+        });
+        const vLabels = entries.map((e) => e.v);
+        renderResult(key, vLabels, true);
+      }
+    }
+
+    function renderResult(from, toList, fontToV = false) {
+      const arrow = "→";
+      const toText = toList.join(" / ");
+      result.className = "result";
+      if (fontToV) {
+        result.innerHTML =
+          '<div class="big">Font ' + from + ' ' + arrow + ' ' + toText + '</div>' +
+          '<div class="small">' + (toList.length > 1 ? "Spans multiple V grades" : "Standard conversion") + '</div>';
+      } else {
+        result.innerHTML =
+          '<div class="big">' + from + ' ' + arrow + ' ' + toText + '</div>' +
+          '<div class="small">' + (toList.length > 1 ? "Font range — depends on style" : "Standard conversion") + '</div>';
+      }
+    }
+
+    allButtons.forEach((b) => {
+      b.addEventListener("click", () => select(b.dataset.scale, b.dataset.key));
+    });
+    resetBtn.addEventListener("click", clear);
+  </script>
+</body>
+</html>
