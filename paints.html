@@ -183,6 +183,16 @@
     }
     .save-row input::placeholder { color: var(--muted); }
 
+    .status {
+      font-size: 0.8rem;
+      margin-top: 8px;
+      min-height: 1.1em;
+      transition: opacity 0.2s ease;
+    }
+    .status.err { color: var(--danger); }
+    .status.ok { color: #4ade80; }
+    .status.hidden { opacity: 0; }
+
     .saved-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
@@ -329,6 +339,7 @@
         <input id="name-input" placeholder="Name this mix" maxlength="40" />
         <button class="primary" id="save-btn">Save</button>
       </div>
+      <div class="status hidden" id="status"></div>
     </section>
 
     <section>
@@ -500,7 +511,30 @@
       } catch { return []; }
     }
     function persistSaved() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    const statusEl = document.getElementById("status");
+    let statusTimer = null;
+    function flashStatus(msg, kind) {
+      statusEl.textContent = msg;
+      statusEl.className = "status " + (kind || "");
+      if (statusTimer) clearTimeout(statusTimer);
+      if (kind === "ok") {
+        statusTimer = setTimeout(() => {
+          statusEl.className = "status hidden";
+        }, 2000);
+      }
+    }
+    function clearStatus() {
+      if (statusTimer) clearTimeout(statusTimer);
+      statusEl.className = "status hidden";
+      statusEl.textContent = "";
     }
 
     // ---------- Rendering ----------
@@ -662,9 +696,20 @@
         const delBtn = document.createElement("button");
         delBtn.className = "del";
         delBtn.textContent = "Delete";
+        let armed = false;
+        let armTimer = null;
         delBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
-          if (!confirm("Delete “" + s.name + "”?")) return;
+          if (!armed) {
+            armed = true;
+            delBtn.textContent = "Tap again to confirm";
+            armTimer = setTimeout(() => {
+              armed = false;
+              delBtn.textContent = "Delete";
+            }, 2500);
+            return;
+          }
+          clearTimeout(armTimer);
           saved = saved.filter((x) => x.id !== s.id);
           if (openCardId === s.id) openCardId = null;
           persistSaved();
@@ -756,8 +801,8 @@
       const nameInput = document.getElementById("name-input");
       const name = nameInput.value.trim();
       const hex = currentMixHex();
-      if (!hex) { alert("Add at least one paint first."); return; }
-      if (!name) { alert("Give your mix a name."); return; }
+      if (!hex) { flashStatus("Add at least one paint first.", "err"); return; }
+      if (!name) { flashStatus("Give your mix a name.", "err"); nameInput.focus(); return; }
       const recipe = mix
         .filter((m) => m.parts > 0)
         .map((m) => ({ name: m.name, parts: m.parts }));
@@ -767,10 +812,13 @@
         hex,
         recipe,
       });
-      persistSaved();
+      const ok = persistSaved();
       nameInput.value = "";
       renderSaved();
+      flashStatus(ok ? "Saved “" + name + "”" : "Saved in memory (localStorage blocked)", ok ? "ok" : "err");
     });
+
+    document.getElementById("name-input").addEventListener("input", clearStatus);
 
     // Initial render
     renderMix();
