@@ -43,12 +43,12 @@
     .wrap {
       max-width: 640px;
       margin: 0 auto;
-      padding: 20px 16px 40px;
+      padding: 12px 12px 16px;
     }
 
     header {
       text-align: center;
-      margin-bottom: 18px;
+      margin-bottom: 10px;
     }
 
     h1 {
@@ -68,15 +68,15 @@
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 14px;
-      margin-top: 14px;
+      padding: 10px;
+      margin-top: 10px;
     }
 
     .label {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
 
     .label h2 {
@@ -139,53 +139,18 @@
     .grade[data-tier="white"] { color: #111; text-shadow: none; }
     .grade[data-tier="yellow"] { color: #1a1a1a; text-shadow: none; }
 
-    .result {
-      margin-top: 14px;
-      padding: 14px;
-      border-radius: 12px;
-      background: #1c1c22;
-      border: 1px solid var(--border);
-      text-align: center;
-      min-height: 70px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-    }
-
-    .result .big {
-      font-size: 1.35rem;
-      font-weight: 700;
-      letter-spacing: 0.02em;
-    }
-
-    .result .small {
-      color: var(--muted);
-      font-size: 0.8rem;
-      margin-top: 4px;
-    }
-
-    .result.empty .big { color: var(--muted); font-weight: 500; font-size: 1rem; }
-
     .reset {
       display: block;
-      margin: 18px auto 0;
+      margin: 14px auto 0;
       background: transparent;
       color: var(--muted);
       border: 1px solid var(--border);
       border-radius: 999px;
-      padding: 8px 16px;
-      font-size: 0.85rem;
+      padding: 6px 14px;
+      font-size: 0.8rem;
       cursor: pointer;
     }
     .reset:active { transform: scale(0.97); }
-
-    footer {
-      text-align: center;
-      color: var(--muted);
-      font-size: 0.72rem;
-      margin-top: 22px;
-      line-height: 1.5;
-    }
   </style>
 </head>
 <body>
@@ -205,17 +170,7 @@
       <div class="grid" id="f-grid"></div>
     </section>
 
-    <div class="result empty" id="result">
-      <div class="big">Pick a grade</div>
-      <div class="small">Conversions are approximate</div>
-    </div>
-
     <button class="reset" id="reset">Clear</button>
-
-    <footer>
-      Tier colours follow common indoor bouldering circuits:<br>
-      green · yellow · orange · red · blue · purple · black
-    </footer>
   </div>
 
   <script>
@@ -223,7 +178,9 @@
     // Tier drives the hold colour (standard gym circuit palette).
     const GRADES = [
       { v: "VB",  font: ["3"],           tier: "green"  },
+      { v: "V0−", font: ["4−"],          tier: "green"  },
       { v: "V0",  font: ["4"],           tier: "green"  },
+      { v: "V0+", font: ["4+"],          tier: "green"  },
       { v: "V1",  font: ["5"],           tier: "yellow" },
       { v: "V2",  font: ["5+"],          tier: "yellow" },
       { v: "V3",  font: ["6a", "6a+"],   tier: "orange" },
@@ -267,7 +224,6 @@
 
     const vGrid = document.getElementById("v-grid");
     const fGrid = document.getElementById("f-grid");
-    const result = document.getElementById("result");
     const resetBtn = document.getElementById("reset");
 
     function makeButton({ label, tier, scale, key }) {
@@ -299,8 +255,6 @@
 
     function clear() {
       allButtons.forEach((b) => b.classList.remove("active", "match", "dim"));
-      result.className = "result empty";
-      result.innerHTML = '<div class="big">Pick a grade</div><div class="small">Conversions are approximate</div>';
     }
 
     function select(scale, key) {
@@ -317,7 +271,6 @@
           fb.classList.add("match");
           fb.classList.remove("dim");
         });
-        renderResult(entry.v, entry.font);
       } else {
         const entries = fontToEntries.get(key);
         const fb = document.querySelector('.grade[data-scale="f"][data-key="' + CSS.escape(key) + '"]');
@@ -328,23 +281,6 @@
           vb.classList.add("match");
           vb.classList.remove("dim");
         });
-        const vLabels = entries.map((e) => e.v);
-        renderResult(key, vLabels, true);
-      }
-    }
-
-    function renderResult(from, toList, fontToV = false) {
-      const arrow = "→";
-      const toText = toList.join(" / ");
-      result.className = "result";
-      if (fontToV) {
-        result.innerHTML =
-          '<div class="big">Font ' + from + ' ' + arrow + ' ' + toText + '</div>' +
-          '<div class="small">' + (toList.length > 1 ? "Spans multiple V grades" : "Standard conversion") + '</div>';
-      } else {
-        result.innerHTML =
-          '<div class="big">' + from + ' ' + arrow + ' ' + toText + '</div>' +
-          '<div class="small">' + (toList.length > 1 ? "Font range — depends on style" : "Standard conversion") + '</div>';
       }
     }
 
