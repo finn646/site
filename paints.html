@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0e0e11" />
+  <title>Citadel paint mixer</title>
+  <style>
+    :root {
+      --bg: #0e0e11;
+      --panel: #17171c;
+      --panel-2: #1f1f26;
+      --text: #f4f4f6;
+      --muted: #8a8a94;
+      --border: #26262e;
+      --accent: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 16px;
+      min-height: 100svh;
+    }
+
+    body {
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+
+    .app {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 14px 14px 32px;
+    }
+
+    header { text-align: center; margin-bottom: 12px; }
+    header h1 { font-size: 1.2rem; margin: 0; font-weight: 700; }
+    header .sub { color: var(--muted); font-size: 0.8rem; margin: 4px 0 0; }
+
+    .preview {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .swatch {
+      width: 72px;
+      height: 72px;
+      border-radius: 12px;
+      background: #2a2a30;
+      border: 1px solid rgba(255,255,255,0.08);
+      flex-shrink: 0;
+    }
+    .preview-meta { flex: 1; min-width: 0; }
+    .preview-meta .title { font-weight: 600; font-size: 0.95rem; }
+    .preview-meta .hex { color: var(--muted); font-size: 0.8rem; font-family: ui-monospace, Menlo, monospace; margin-top: 4px; }
+    .preview-meta .count { color: var(--muted); font-size: 0.75rem; margin-top: 2px; }
+
+    section {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-top: 12px;
+    }
+    section h2 {
+      font-size: 0.8rem;
+      margin: 0 0 10px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .mix-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      border-top: 1px solid var(--border);
+    }
+    .mix-row:first-child { border-top: none; padding-top: 0; }
+    .mix-row .chip {
+      width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .mix-row .name {
+      flex: 1;
+      font-size: 0.85rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .mix-row .pct {
+      font-variant-numeric: tabular-nums;
+      font-size: 0.8rem;
+      color: var(--muted);
+      width: 40px;
+      text-align: right;
+    }
+    .mix-row .remove {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 1.2rem;
+      padding: 4px 6px;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .mix-row input[type="range"] {
+      width: 100%;
+      margin-top: 2px;
+      accent-color: var(--accent);
+    }
+    .mix-row .slider-cell { flex: 2; min-width: 120px; display: flex; flex-direction: column; }
+
+    .empty {
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: center;
+      padding: 8px 0;
+    }
+
+    button.primary, button.ghost {
+      appearance: none;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      padding: 10px 14px;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #1a1a1a;
+      border: none;
+    }
+    button.ghost {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button:active { transform: scale(0.98); }
+
+    .add-btn {
+      display: block;
+      width: 100%;
+      margin-top: 10px;
+      padding: 12px;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .save-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .save-row input {
+      flex: 1;
+      padding: 10px 12px;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.9rem;
+      min-width: 0;
+    }
+    .save-row input::placeholder { color: var(--muted); }
+
+    .saved-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 10px;
+    }
+    .saved-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      cursor: pointer;
+      transition: transform 0.08s ease, border-color 0.15s ease;
+      text-align: left;
+    }
+    .saved-card:active { transform: scale(0.98); }
+    .saved-card.open { border-color: var(--accent); }
+    .saved-card .big {
+      width: 100%; aspect-ratio: 2 / 1; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .saved-card .name { font-size: 0.85rem; font-weight: 600; margin-top: 8px; }
+    .saved-card .hex { font-size: 0.7rem; color: var(--muted); font-family: ui-monospace, Menlo, monospace; }
+    .recipe {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      display: none;
+    }
+    .saved-card.open .recipe { display: block; }
+    .recipe .r-row {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.8rem; padding: 3px 0;
+    }
+    .recipe .r-chip {
+      width: 14px; height: 14px; border-radius: 4px; flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .recipe .r-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .recipe .r-pct { color: var(--muted); font-variant-numeric: tabular-nums; }
+    .recipe-actions {
+      display: flex; gap: 6px; margin-top: 10px;
+    }
+    .recipe-actions button {
+      flex: 1;
+      font-size: 0.75rem;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .recipe-actions button.del { color: var(--danger); border-color: var(--danger); }
+
+    /* Full-screen paint picker */
+    .drawer {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      transform: translateY(100%);
+      transition: transform 0.2s ease;
+      padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    }
+    .drawer.open { transform: translateY(0); }
+    .drawer-head {
+      display: flex; gap: 8px; padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .drawer-head input {
+      flex: 1;
+      padding: 10px 12px;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.95rem;
+    }
+    .paint-grid {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px 24px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 8px;
+      align-content: start;
+    }
+    .paint-btn {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      cursor: pointer;
+      color: var(--text);
+      text-align: left;
+      font-size: 0.8rem;
+    }
+    .paint-btn:active { transform: scale(0.97); }
+    .paint-btn.in-mix { border-color: var(--accent); }
+    .paint-btn .c {
+      width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .paint-btn .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .range-head { display: grid; grid-column: 1 / -1; font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-top: 8px; padding-left: 2px; }
+    .range-head:first-child { margin-top: 0; }
+
+    footer.note {
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 0.7rem;
+      text-align: center;
+      line-height: 1.5;
+    }
+    footer.note a { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Citadel paint mixer</h1>
+      <p class="sub">Mix paints · save recipes</p>
+    </header>
+
+    <div class="preview">
+      <div class="swatch" id="swatch"></div>
+      <div class="preview-meta">
+        <div class="title" id="preview-title">No paints selected</div>
+        <div class="hex" id="preview-hex">—</div>
+        <div class="count" id="preview-count"></div>
+      </div>
+    </div>
+
+    <section>
+      <h2>Current mix</h2>
+      <div id="mix-list"></div>
+      <button class="add-btn" id="add-btn">+ Add paint</button>
+      <div class="save-row">
+        <input id="name-input" placeholder="Name this mix" maxlength="40" />
+        <button class="primary" id="save-btn">Save</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Saved mixes</h2>
+      <div class="saved-grid" id="saved-grid"></div>
+      <div class="empty" id="saved-empty">Nothing saved yet</div>
+    </section>
+
+    <footer class="note">
+      Paint hex values and digital mixing are approximations.<br>
+      Real pigment mixing will vary, especially saturation.
+    </footer>
+  </div>
+
+  <div class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <input id="search" placeholder="Search paints…" autocomplete="off" />
+      <button class="ghost" id="close-drawer">Done</button>
+    </div>
+    <div class="paint-grid" id="paint-grid"></div>
+  </div>
+
+  <script>
+    // Approximate hex values for popular Citadel paints.
+    // Sourced from community colour pickers — treat as reference, not canonical.
+    const PAINTS = [
+      // --- Base ---
+      { n: "Abaddon Black",            h: "#231f20", r: "Base" },
+      { n: "Averland Sunset",          h: "#d59f33", r: "Base" },
+      { n: "Balthasar Gold",           h: "#a0753a", r: "Base" },
+      { n: "Barak-Nar Burgundy",       h: "#732635", r: "Base" },
+      { n: "Bugman's Glow",            h: "#894c3a", r: "Base" },
+      { n: "Caledor Sky",              h: "#175c9e", r: "Base" },
+      { n: "Caliban Green",            h: "#1b3d28", r: "Base" },
+      { n: "Castellan Green",          h: "#4d5d27", r: "Base" },
+      { n: "Catachan Fleshtone",       h: "#6b4e3c", r: "Base" },
+      { n: "Celestra Grey",            h: "#a5aaa3", r: "Base" },
+      { n: "Corax White",              h: "#e9e9e7", r: "Base" },
+      { n: "Corvus Black",             h: "#25272a", r: "Base" },
+      { n: "Daemonette Hide",          h: "#7a5d7c", r: "Base" },
+      { n: "Death Guard Green",        h: "#889074", r: "Base" },
+      { n: "Death Korps Drab",         h: "#4b4736", r: "Base" },
+      { n: "Deathworld Forest",        h: "#4f5b37", r: "Base" },
+      { n: "Dryad Bark",               h: "#2c2018", r: "Base" },
+      { n: "Grey Seer",                h: "#a9a7a2", r: "Base" },
+      { n: "Incubi Darkness",          h: "#22373b", r: "Base" },
+      { n: "Jokaero Orange",           h: "#db4d1a", r: "Base" },
+      { n: "Kantor Blue",              h: "#1f3a66", r: "Base" },
+      { n: "Khorne Red",               h: "#711a1a", r: "Base" },
+      { n: "Macragge Blue",            h: "#224169", r: "Base" },
+      { n: "Mechanicus Std. Grey",     h: "#48494b", r: "Base" },
+      { n: "Mephiston Red",            h: "#9e1116", r: "Base" },
+      { n: "Morghast Bone",            h: "#b89a6a", r: "Base" },
+      { n: "Mournfang Brown",          h: "#6b3b1f", r: "Base" },
+      { n: "Naggaroth Night",          h: "#463253", r: "Base" },
+      { n: "Rakarth Flesh",            h: "#b1a586", r: "Base" },
+      { n: "Rhinox Hide",              h: "#3d271b", r: "Base" },
+      { n: "Screamer Pink",            h: "#6a1f4a", r: "Base" },
+      { n: "Stegadon Scale Green",     h: "#25565d", r: "Base" },
+      { n: "The Fang",                 h: "#475159", r: "Base" },
+      { n: "Thousand Sons Blue",       h: "#1a5973", r: "Base" },
+      { n: "Thunderhawk Blue",         h: "#2b3f47", r: "Base" },
+      { n: "Waaagh! Flesh",            h: "#254d3e", r: "Base" },
+      { n: "Warpstone Glow",           h: "#387d3d", r: "Base" },
+      { n: "Wraithbone",               h: "#c8ba98", r: "Base" },
+      { n: "XV-88",                    h: "#6a441e", r: "Base" },
+      { n: "Zandri Dust",              h: "#a38755", r: "Base" },
+
+      // --- Layer ---
+      { n: "Administratum Grey",       h: "#b3b5ae", r: "Layer" },
+      { n: "Alaitoc Blue",             h: "#286ba8", r: "Layer" },
+      { n: "Altdorf Guard Blue",       h: "#2b589f", r: "Layer" },
+      { n: "Baharroth Blue",           h: "#81c3d8", r: "Layer" },
+      { n: "Blood Angels Red",         h: "#b81d23", r: "Layer" },
+      { n: "Cadian Fleshtone",         h: "#c99579", r: "Layer" },
+      { n: "Calgar Blue",              h: "#346eb0", r: "Layer" },
+      { n: "Ceramite White",           h: "#eeebe0", r: "Layer" },
+      { n: "Dawnstone",                h: "#7e7a75", r: "Layer" },
+      { n: "Dorn Yellow",              h: "#e0b23d", r: "Layer" },
+      { n: "Emperor's Children",       h: "#d03f8a", r: "Layer" },
+      { n: "Evil Sunz Scarlet",        h: "#c82b22", r: "Layer" },
+      { n: "Fenrisian Grey",           h: "#81979e", r: "Layer" },
+      { n: "Flash Gitz Yellow",        h: "#f8cc30", r: "Layer" },
+      { n: "Fulgrim Pink",             h: "#f29cb3", r: "Layer" },
+      { n: "Gehenna's Gold",           h: "#b48a2d", r: "Layer" },
+      { n: "Hashut Copper",            h: "#9c5329", r: "Layer" },
+      { n: "Hellion Green",            h: "#78ac81", r: "Layer" },
+      { n: "Hexos Palesun",            h: "#f3d96b", r: "Layer" },
+      { n: "Hoeth Blue",               h: "#4b88c9", r: "Layer" },
+      { n: "Ironbreaker",              h: "#8c8b8f", r: "Layer" },
+      { n: "Kabalite Green",           h: "#1e7467", r: "Layer" },
+      { n: "Karak Stone",              h: "#c4a574", r: "Layer" },
+      { n: "Kislev Flesh",             h: "#e9b88a", r: "Layer" },
+      { n: "Lothern Blue",             h: "#3fbcd6", r: "Layer" },
+      { n: "Lugganath Orange",         h: "#f08a3a", r: "Layer" },
+      { n: "Moot Green",               h: "#6bbd3c", r: "Layer" },
+      { n: "Pallid Wych Flesh",        h: "#dcd3be", r: "Layer" },
+      { n: "Pink Horror",              h: "#c94177", r: "Layer" },
+      { n: "Runefang Steel",           h: "#c4c4c2", r: "Layer" },
+      { n: "Russ Grey",                h: "#668190", r: "Layer" },
+      { n: "Screaming Skull",          h: "#d7cca0", r: "Layer" },
+      { n: "Skarsnik Green",           h: "#99c23c", r: "Layer" },
+      { n: "Skink Blue",               h: "#31a6b8", r: "Layer" },
+      { n: "Sons of Horus Green",      h: "#455a4f", r: "Layer" },
+      { n: "Sotek Green",              h: "#1d8c9b", r: "Layer" },
+      { n: "Squig Orange",             h: "#ea5b22", r: "Layer" },
+      { n: "Stormhost Silver",         h: "#c6c6c6", r: "Layer" },
+      { n: "Sybarite Gold",            h: "#c19a43", r: "Layer" },
+      { n: "Teclis Blue",              h: "#2381c4", r: "Layer" },
+      { n: "Temple Guard Blue",        h: "#55a3bc", r: "Layer" },
+      { n: "Troll Slayer Orange",      h: "#e8632e", r: "Layer" },
+      { n: "Tuskgor Fur",              h: "#8a533b", r: "Layer" },
+      { n: "Ulthuan Grey",             h: "#c8c9c1", r: "Layer" },
+      { n: "Ungor Flesh",              h: "#b78965", r: "Layer" },
+      { n: "Warboss Green",            h: "#4c8b3c", r: "Layer" },
+      { n: "Warpfiend Grey",           h: "#6b6b82", r: "Layer" },
+      { n: "White Scar",               h: "#f4f3ef", r: "Layer" },
+      { n: "Yriel Yellow",             h: "#eab021", r: "Layer" },
+    ];
+
+    const STORAGE_KEY = "citadel-mixer/v1/saved";
+
+    // ---------- Colour maths ----------
+    function hexToRgb(hex) {
+      const m = /^#?([a-f0-9]{6})$/i.exec(hex);
+      if (!m) return [0, 0, 0];
+      const n = parseInt(m[1], 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+    function rgbToHex(r, g, b) {
+      const to = (v) => v.toString(16).padStart(2, "0");
+      return "#" + to(r) + to(g) + to(b);
+    }
+    function srgbToLinear(c) {
+      c /= 255;
+      return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    }
+    function linearToSrgb(c) {
+      const v = c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+      return Math.max(0, Math.min(255, Math.round(v * 255)));
+    }
+    function mixHexes(entries) {
+      // entries: [{ hex, parts }]
+      const total = entries.reduce((s, e) => s + e.parts, 0);
+      if (total <= 0) return null;
+      let lr = 0, lg = 0, lb = 0;
+      for (const e of entries) {
+        const w = e.parts / total;
+        const [r, g, b] = hexToRgb(e.hex);
+        lr += srgbToLinear(r) * w;
+        lg += srgbToLinear(g) * w;
+        lb += srgbToLinear(b) * w;
+      }
+      return rgbToHex(linearToSrgb(lr), linearToSrgb(lg), linearToSrgb(lb));
+    }
+
+    // ---------- State ----------
+    const byName = new Map(PAINTS.map((p) => [p.n, p]));
+    let mix = []; // [{ name, parts }]
+    let saved = loadSaved();
+    let openCardId = null;
+
+    function loadSaved() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch { return []; }
+    }
+    function persistSaved() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    }
+
+    // ---------- Rendering ----------
+    const swatch = document.getElementById("swatch");
+    const previewTitle = document.getElementById("preview-title");
+    const previewHex = document.getElementById("preview-hex");
+    const previewCount = document.getElementById("preview-count");
+    const mixList = document.getElementById("mix-list");
+    const savedGrid = document.getElementById("saved-grid");
+    const savedEmpty = document.getElementById("saved-empty");
+
+    function currentMixHex() {
+      const entries = mix
+        .map((m) => ({ hex: byName.get(m.name)?.h, parts: m.parts }))
+        .filter((e) => e.hex && e.parts > 0);
+      return entries.length ? mixHexes(entries) : null;
+    }
+
+    function renderPreview() {
+      const hex = currentMixHex();
+      if (!hex) {
+        swatch.style.background = "#2a2a30";
+        previewTitle.textContent = "No paints selected";
+        previewHex.textContent = "—";
+        previewCount.textContent = "";
+      } else {
+        swatch.style.background = hex;
+        previewTitle.textContent = "Mix preview";
+        previewHex.textContent = hex.toUpperCase();
+        const n = mix.filter((m) => m.parts > 0).length;
+        previewCount.textContent = n + " paint" + (n === 1 ? "" : "s");
+      }
+    }
+
+    function renderMix() {
+      mixList.innerHTML = "";
+      if (mix.length === 0) {
+        const e = document.createElement("div");
+        e.className = "empty";
+        e.textContent = "Tap “Add paint” to start mixing";
+        mixList.appendChild(e);
+        return;
+      }
+      const total = mix.reduce((s, m) => s + m.parts, 0) || 1;
+      mix.forEach((entry, idx) => {
+        const paint = byName.get(entry.name);
+        if (!paint) return;
+        const row = document.createElement("div");
+        row.className = "mix-row";
+
+        const chip = document.createElement("div");
+        chip.className = "chip";
+        chip.style.background = paint.h;
+        row.appendChild(chip);
+
+        const col = document.createElement("div");
+        col.className = "slider-cell";
+        const nameEl = document.createElement("div");
+        nameEl.className = "name";
+        nameEl.textContent = paint.n;
+        col.appendChild(nameEl);
+
+        const range = document.createElement("input");
+        range.type = "range";
+        range.min = "0";
+        range.max = "100";
+        range.step = "1";
+        range.value = entry.parts;
+        range.addEventListener("input", () => {
+          entry.parts = Number(range.value);
+          const p = Math.round((entry.parts / (mix.reduce((s, m) => s + m.parts, 0) || 1)) * 100);
+          pct.textContent = p + "%";
+          renderPreview();
+        });
+        col.appendChild(range);
+        row.appendChild(col);
+
+        const pct = document.createElement("div");
+        pct.className = "pct";
+        const p0 = Math.round((entry.parts / total) * 100);
+        pct.textContent = p0 + "%";
+        row.appendChild(pct);
+
+        const rm = document.createElement("button");
+        rm.className = "remove";
+        rm.setAttribute("aria-label", "Remove " + paint.n);
+        rm.textContent = "×";
+        rm.addEventListener("click", () => {
+          mix.splice(idx, 1);
+          renderMix();
+          renderPreview();
+          renderPaintGrid();
+        });
+        row.appendChild(rm);
+
+        mixList.appendChild(row);
+      });
+    }
+
+    function renderSaved() {
+      savedGrid.innerHTML = "";
+      if (saved.length === 0) {
+        savedEmpty.style.display = "block";
+        return;
+      }
+      savedEmpty.style.display = "none";
+
+      saved.forEach((s) => {
+        const card = document.createElement("div");
+        card.className = "saved-card" + (openCardId === s.id ? " open" : "");
+
+        const big = document.createElement("div");
+        big.className = "big";
+        big.style.background = s.hex;
+        card.appendChild(big);
+
+        const nm = document.createElement("div");
+        nm.className = "name";
+        nm.textContent = s.name;
+        card.appendChild(nm);
+
+        const hx = document.createElement("div");
+        hx.className = "hex";
+        hx.textContent = s.hex.toUpperCase();
+        card.appendChild(hx);
+
+        const recipe = document.createElement("div");
+        recipe.className = "recipe";
+        const total = s.recipe.reduce((t, r) => t + r.parts, 0) || 1;
+        s.recipe.forEach((r) => {
+          const paint = byName.get(r.name);
+          const rr = document.createElement("div");
+          rr.className = "r-row";
+          const rc = document.createElement("div");
+          rc.className = "r-chip";
+          rc.style.background = paint ? paint.h : "#333";
+          rr.appendChild(rc);
+          const rn = document.createElement("div");
+          rn.className = "r-name";
+          rn.textContent = r.name;
+          rr.appendChild(rn);
+          const rp = document.createElement("div");
+          rp.className = "r-pct";
+          rp.textContent = Math.round((r.parts / total) * 100) + "%";
+          rr.appendChild(rp);
+          recipe.appendChild(rr);
+        });
+        const actions = document.createElement("div");
+        actions.className = "recipe-actions";
+        const loadBtn = document.createElement("button");
+        loadBtn.textContent = "Load into mixer";
+        loadBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          mix = s.recipe.map((r) => ({ name: r.name, parts: r.parts }));
+          document.getElementById("name-input").value = s.name;
+          renderMix(); renderPreview(); renderPaintGrid();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+        const delBtn = document.createElement("button");
+        delBtn.className = "del";
+        delBtn.textContent = "Delete";
+        delBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          if (!confirm("Delete “" + s.name + "”?")) return;
+          saved = saved.filter((x) => x.id !== s.id);
+          if (openCardId === s.id) openCardId = null;
+          persistSaved();
+          renderSaved();
+        });
+        actions.appendChild(loadBtn);
+        actions.appendChild(delBtn);
+        recipe.appendChild(actions);
+        card.appendChild(recipe);
+
+        card.addEventListener("click", () => {
+          openCardId = openCardId === s.id ? null : s.id;
+          renderSaved();
+        });
+
+        savedGrid.appendChild(card);
+      });
+    }
+
+    // ---------- Paint picker ----------
+    const drawer = document.getElementById("drawer");
+    const paintGrid = document.getElementById("paint-grid");
+    const searchInput = document.getElementById("search");
+
+    function renderPaintGrid() {
+      const q = searchInput.value.trim().toLowerCase();
+      const inMix = new Set(mix.map((m) => m.name));
+      paintGrid.innerHTML = "";
+
+      const ranges = ["Base", "Layer"];
+      ranges.forEach((range) => {
+        const items = PAINTS.filter((p) => p.r === range && (!q || p.n.toLowerCase().includes(q)));
+        if (items.length === 0) return;
+        const head = document.createElement("div");
+        head.className = "range-head";
+        head.textContent = range;
+        paintGrid.appendChild(head);
+        items.forEach((p) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "paint-btn" + (inMix.has(p.n) ? " in-mix" : "");
+          const c = document.createElement("div");
+          c.className = "c";
+          c.style.background = p.h;
+          btn.appendChild(c);
+          const n = document.createElement("div");
+          n.className = "n";
+          n.textContent = p.n;
+          btn.appendChild(n);
+          btn.addEventListener("click", () => {
+            if (inMix.has(p.n)) {
+              mix = mix.filter((m) => m.name !== p.n);
+            } else {
+              mix.push({ name: p.n, parts: 50 });
+            }
+            renderMix(); renderPreview(); renderPaintGrid();
+          });
+          paintGrid.appendChild(btn);
+        });
+      });
+
+      if (paintGrid.childElementCount === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.style.gridColumn = "1 / -1";
+        empty.textContent = "No paints match";
+        paintGrid.appendChild(empty);
+      }
+    }
+
+    function openDrawer() {
+      drawer.classList.add("open");
+      drawer.setAttribute("aria-hidden", "false");
+      renderPaintGrid();
+      setTimeout(() => searchInput.focus(), 150);
+    }
+    function closeDrawer() {
+      drawer.classList.remove("open");
+      drawer.setAttribute("aria-hidden", "true");
+      searchInput.value = "";
+    }
+
+    document.getElementById("add-btn").addEventListener("click", openDrawer);
+    document.getElementById("close-drawer").addEventListener("click", closeDrawer);
+    searchInput.addEventListener("input", renderPaintGrid);
+
+    // ---------- Save ----------
+    document.getElementById("save-btn").addEventListener("click", () => {
+      const nameInput = document.getElementById("name-input");
+      const name = nameInput.value.trim();
+      const hex = currentMixHex();
+      if (!hex) { alert("Add at least one paint first."); return; }
+      if (!name) { alert("Give your mix a name."); return; }
+      const recipe = mix
+        .filter((m) => m.parts > 0)
+        .map((m) => ({ name: m.name, parts: m.parts }));
+      saved.unshift({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        name,
+        hex,
+        recipe,
+      });
+      persistSaved();
+      nameInput.value = "";
+      renderSaved();
+    });
+
+    // Initial render
+    renderMix();
+    renderPreview();
+    renderSaved();
+  </script>
+</body>
+</html>
