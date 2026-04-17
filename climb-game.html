@@ -97,6 +97,14 @@
       flex-shrink: 0;
     }
     header .timer strong { color: var(--text); font-weight: 600; }
+    header .timer .save-state {
+      display: inline-block;
+      margin-top: 2px;
+      font-size: 0.65rem;
+      color: var(--ok);
+      letter-spacing: 0.04em;
+    }
+    header .timer .save-state.warn { color: var(--danger); }
 
     /* Score */
     .score-card {
@@ -222,6 +230,32 @@
     }
     .type-btn .top { display: flex; align-items: center; gap: 6px; }
 
+    /* Attempts row */
+    .attempts-row {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .attempt-btn {
+      appearance: none;
+      background: var(--panel-2);
+      border: 2px solid var(--border);
+      color: var(--text);
+      padding: 10px 4px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.9rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .attempt-btn:active { transform: scale(0.97); }
+    .attempt-btn .mult { font-size: 0.65rem; font-weight: 500; color: var(--muted); }
+    .attempt-btn.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+    .attempt-btn.active .mult { color: var(--accent); }
+
     .log-btn {
       display: block;
       width: 100%;
@@ -317,6 +351,7 @@
       <div class="timer" id="timer">
         <div>resets in</div>
         <strong id="timer-val">—</strong>
+        <div class="save-state" id="save-state">saved ✓</div>
       </div>
     </header>
 
@@ -340,6 +375,11 @@
     <section>
       <h2>Type</h2>
       <div class="type-row" id="type-row"></div>
+    </section>
+
+    <section>
+      <h2>Attempts</h2>
+      <div class="attempts-row" id="attempts-row"></div>
       <button class="log-btn" id="log-btn" disabled>Log climb</button>
     </section>
 
@@ -358,7 +398,9 @@
     // --- Config ---
     const GRADES = [
       { v: "VB",  pts: 5,    tier: "green"  },
+      { v: "V0−", pts: 10,   tier: "green"  },
       { v: "V0",  pts: 15,   tier: "green"  },
+      { v: "V0+", pts: 20,   tier: "green"  },
       { v: "V1",  pts: 25,   tier: "yellow" },
       { v: "V2",  pts: 40,   tier: "yellow" },
       { v: "V3",  pts: 60,   tier: "orange" },
@@ -394,6 +436,16 @@
       black: "var(--c-black)",
     };
 
+    // Attempt multipliers: 1 (flash) → 5+ tries. Capped at 5.
+    const ATTEMPT_MULTIPLIERS = [1.0, 0.9, 0.8, 0.7, 0.6];
+    function multiplierFor(attempts) {
+      const idx = Math.max(0, Math.min(attempts, ATTEMPT_MULTIPLIERS.length) - 1);
+      return ATTEMPT_MULTIPLIERS[idx];
+    }
+    function attemptLabel(a) {
+      return a === 1 ? "Flash" : a >= 5 ? "5+ tries" : a + " tries";
+    }
+
     const STORAGE_KEY = "send-points/v1";
 
     // --- State ---
@@ -420,12 +472,29 @@
       } catch { return blankState(); }
     }
     function saveState() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        setStorageStatus(true);
+      } catch {
+        setStorageStatus(false);
+      }
+    }
+    function setStorageStatus(ok) {
+      const el = document.getElementById("save-state");
+      if (!el) return;
+      if (ok) {
+        el.textContent = "saved ✓";
+        el.classList.remove("warn");
+      } else {
+        el.textContent = "storage blocked ⚠";
+        el.classList.add("warn");
+      }
     }
 
     let state = loadState();
     let selectedGrade = null;
     let selectedType = null;
+    let selectedAttempts = null;
     let lastResetArchived = 0;
 
     function rolloverIfNeeded() {
@@ -478,17 +547,40 @@
       typeRow.appendChild(btn);
     });
 
+    // --- Attempts row ---
+    const attemptsRow = document.getElementById("attempts-row");
+    [1, 2, 3, 4, 5].forEach((a) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "attempt-btn";
+      const mult = multiplierFor(a);
+      const label = a === 1 ? "Flash" : a === 5 ? "5+" : String(a);
+      btn.innerHTML = '<span>' + label + '</span><span class="mult">×' + mult.toFixed(2).replace(/\.?0+$/, "") + '</span>';
+      btn.addEventListener("click", () => {
+        selectedAttempts = a;
+        for (const b of attemptsRow.children) b.classList.remove("active");
+        btn.classList.add("active");
+        refreshLogBtn();
+      });
+      attemptsRow.appendChild(btn);
+    });
+
     const logBtn = document.getElementById("log-btn");
+    function computePts(grade, type, attempts) {
+      return Math.round((grade.pts + type.bonus) * multiplierFor(attempts));
+    }
     function refreshLogBtn() {
-      const enabled = selectedGrade && selectedType;
+      const enabled = selectedGrade && selectedType && selectedAttempts;
       logBtn.disabled = !enabled;
       if (enabled) {
-        const total = selectedGrade.pts + selectedType.bonus;
-        logBtn.textContent = "Log " + selectedGrade.v + " on " + selectedType.label + " (+" + total + ")";
+        const total = computePts(selectedGrade, selectedType, selectedAttempts);
+        logBtn.textContent = "Log " + selectedGrade.v + " · " + selectedType.label + " · " + attemptLabel(selectedAttempts) + " (+" + total + ")";
       } else if (!selectedGrade) {
         logBtn.textContent = "Pick a grade";
-      } else {
+      } else if (!selectedType) {
         logBtn.textContent = "Pick a type";
+      } else {
+        logBtn.textContent = "Pick attempts";
       }
     }
 
@@ -501,8 +593,8 @@
     const scoreCard = document.getElementById("score-card");
 
     logBtn.addEventListener("click", () => {
-      if (!selectedGrade || !selectedType) return;
-      const pts = selectedGrade.pts + selectedType.bonus;
+      if (!selectedGrade || !selectedType || !selectedAttempts) return;
+      const pts = computePts(selectedGrade, selectedType, selectedAttempts);
       state.climbs.unshift({
         id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
         grade: selectedGrade.v,
@@ -511,6 +603,7 @@
         typeLabel: selectedType.label,
         bonus: selectedType.bonus,
         tint: selectedType.tint,
+        attempts: selectedAttempts,
         pts,
         ts: Date.now(),
       });
@@ -518,9 +611,10 @@
       renderAll();
       bumpScore();
       // Clear selection
-      selectedGrade = null; selectedType = null;
+      selectedGrade = null; selectedType = null; selectedAttempts = null;
       for (const b of gradeGrid.children) b.classList.remove("active");
       for (const b of typeRow.children) b.classList.remove("active");
+      for (const b of attemptsRow.children) b.classList.remove("active");
       refreshLogBtn();
     });
 
@@ -561,7 +655,8 @@
         dot.style.background = c.tint;
         t.appendChild(dot);
         const label = document.createElement("span");
-        label.textContent = c.typeLabel + (c.bonus > 0 ? " (+" + c.bonus + ")" : "");
+        const attemptsBit = c.attempts ? " · " + attemptLabel(c.attempts) : "";
+        label.textContent = c.typeLabel + (c.bonus > 0 ? " (+" + c.bonus + ")" : "") + attemptsBit;
         t.appendChild(label);
         meta.appendChild(t);
         const when = document.createElement("div");
@@ -672,6 +767,18 @@
     // --- Initial render ---
     rolloverIfNeeded();
     renderAll();
+
+    // Probe storage once so the indicator reflects reality before any save
+    (function probeStorage() {
+      try {
+        const k = STORAGE_KEY + "/__probe";
+        localStorage.setItem(k, "1");
+        localStorage.removeItem(k);
+        setStorageStatus(true);
+      } catch {
+        setStorageStatus(false);
+      }
+    })();
   </script>
 </body>
 </html>
